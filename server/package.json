@@ -10,7 +10,7 @@
     "dev:ts": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",
     "type-check": "tsc --noEmit",
-    "test": "npm run build && node --test test/"
+    "test": "npm run build && node --test --test-force-exit test/"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

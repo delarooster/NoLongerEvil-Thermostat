@@ -1,0 +1,12 @@
+# Upstream versus deployed self-hosted server (2026-10-01)
+
+Completed inventory and comparison of the six pre-existing modified files and the deployed image.
+
+- `codykociemba/NoLongerEvil-Thermostat` `main` (`fabbe03`) and `open-source-prototype` (`3feb309`) contain no `server/`. The checked-out `3f41dc2` is six commits behind the latter; those six commits did not add back a server.
+- Server development now resides in `codykociemba/NoLongerEvil-SelfHosted`, a Python implementation. Latest `main` checked: `bca8781` (2026-06-29). Its `set_away` uses `structure.manual_eco_all` with timestamp, instead of the old TypeScript changes to `shared.auto_away`, `device.auto_away`, and `auto_away_enable`.
+- The Python MQTT integration publishes initial state on connection, so the old `isReady` gating defect does not apply. It reports the preset from the structure bucket and detects explicit manual Eco; `occupancy` still uses device-only away state and the separate `eco` topic still uses leaf state. These should be tested before migration. The Python integration manager polls for enable/disable but does not hot-reload changed configuration values.
+- Local `.env.example` pins the homelab HTTPS host and old ports (443, 8081); new server docs describe API port 8000 and control port 8082 and different environment variable names. Local `ts-node` dependency is installer-only, not in the server Dockerfile; upstream installer now uses updated USB dependencies and workflows.
+- `ghcr.io/delarooster/nolongerevil:away-schedule-fix3-20260810` was published 2026-08-11 with manifest digest `sha256:9dd4facf1c999ef2c90cef1bb34af1009e9a9935bb17465eb927d437d867fb28`. Homelab archive states it was built from an isolated `HEAD` archive plus only the MQTT Away/Eco repair. The other local edits were not shipped in this repair image. The homelab manifest still pins the repair tag and TypeScript ports/configuration.
+- The August homelab archive reports a tested Home Assistant presence guard and working cooling after the thermostat exited auto-Eco and completed its compressor delay. No live migration test of the Python backend was performed here.
+
+Sources: GitHub repository trees and code at `https://github.com/codykociemba/NoLongerEvil-Thermostat` and `https://github.com/codykociemba/NoLongerEvil-SelfHosted`; homelab `tasks/archive/2026-08-10_pre-nest-investigation-current-state.md` and `manifests/nolongerevil/deployment.yaml` in `delarooster/dlr-cluster_homelab`; local `git diff` and `git status`.
