@@ -1,0 +1,8 @@
+**
+!dist/
+!dist/integrations/
+!dist/integrations/mqtt/
+!dist/integrations/mqtt/humidifier.js
+!dist/integrations/mqtt/HomeAssistantDiscovery.js
+!dist/integrations/mqtt/MqttIntegration.js
+!Dockerfile.humidifier

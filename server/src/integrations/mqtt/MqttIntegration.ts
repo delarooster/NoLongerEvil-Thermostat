@@ -24,6 +24,7 @@ import {
   getCommandTopicPatterns,
 } from './topicBuilder';
 import { publishThermostatDiscovery, removeDeviceDiscovery } from './HomeAssistantDiscovery';
+import { humidifierStateTopics, parseHumidifierCommand } from './humidifier';
 import {
   nestModeToHA,
   haModeToNest,
@@ -81,11 +82,14 @@ export class MqttIntegration extends BaseIntegration {
 
       await this.publishDiscoveryMessages();
 
+      // Set ready flag BEFORE publishing initial state to avoid race condition
+      // where publishHomeAssistantState checks isReady but it's not set yet
+      this.isReady = true;
+
       await this.publishInitialState();
 
       this.startDeviceWatching();
 
-      this.isReady = true;
       console.log(`[MQTT:${this.userId}] Integration initialized successfully`);
     } catch (error) {
       console.error(`[MQTT:${this.userId}] Failed to initialize:`, error);
@@ -349,9 +353,11 @@ export class MqttIntegration extends BaseIntegration {
       const newRevision = currentObj.object_revision + 1;
       const newTimestamp = Date.now();
 
-      await this.deviceState.upsert(serial, objectKey, newRevision, newTimestamp, newValue);
+      const updatedObj = await this.deviceState.upsert(serial, objectKey, newRevision, newTimestamp, newValue);
+      // Without a notify the thermostat only sees the change at its next full sync.
+      const notifyResult = this.subscriptionManager.notify(serial, objectKey, updatedObj);
 
-      console.log(`[MQTT:${this.userId}] Command executed successfully`);
+      console.log(`[MQTT:${this.userId}] Command executed successfully (notified ${notifyResult.notified} subscriber(s))`);
     } catch (error) {
       console.error(`[MQTT:${this.userId}] Failed to handle command:`, error);
     }
@@ -385,6 +391,17 @@ export class MqttIntegration extends BaseIntegration {
 
       if (!deviceObj || !sharedObj) {
         console.warn(`[MQTT:${this.userId}] Device ${serial} not fully initialized`);
+        return;
+      }
+
+      const humidifierFields = parseHumidifierCommand(command, valueStr);
+      if (humidifierFields !== undefined) {
+        if (humidifierFields && deviceObj.value?.has_humidifier) {
+          await this.updateDeviceFields(serial, deviceObj, humidifierFields);
+        } else {
+          console.warn(`[MQTT:${this.userId}] Ignored humidifier command ${command}=${valueStr} for ${serial}`);
+        }
+        await this.publishHomeAssistantState(serial);
         return;
       }
 
@@ -445,11 +462,23 @@ export class MqttIntegration extends BaseIntegration {
 
         case 'preset':
           if (valueStr === 'away') {
-            await this.updateDeviceValue(serial, deviceObj, 'auto_away', 2);
-            await this.updateDeviceValue(serial, deviceObj, 'away', true);
+            await this.updateSharedValue(serial, sharedObj, 'auto_away', 2);
+            await this.updateDeviceFields(serial, deviceObj, {
+              auto_away: 2,
+              away: true,
+            });
           } else if (valueStr === 'home') {
-            await this.updateDeviceValue(serial, deviceObj, 'auto_away', 0);
-            await this.updateDeviceValue(serial, deviceObj, 'away', false);
+            await this.updateSharedValue(serial, sharedObj, 'auto_away', 0);
+            await this.updateDeviceFields(serial, deviceObj, {
+              auto_away: 0,
+              auto_away_enable: false,
+              away: false,
+              eco: {
+                ...deviceObj.value.eco,
+                leaf: false,
+              },
+              leaf: false,
+            });
           } else if (valueStr === 'eco') {
             await this.updateDeviceValue(serial, deviceObj, 'eco', { mode: 'manual-eco', leaf: true });
           }
@@ -666,6 +695,13 @@ export class MqttIntegration extends BaseIntegration {
 
       if (device.current_humidity !== undefined) {
         await this.publish(`${prefix}/${serial}/ha/current_humidity`, String(device.current_humidity), { retain: true, qos: 0 });
+      }
+
+      const humidifier = humidifierStateTopics(device);
+      if (humidifier) {
+        for (const [name, payload] of Object.entries(humidifier)) {
+          await this.publish(`${prefix}/${serial}/ha/${name}`, payload, { retain: true, qos: 0 });
+        }
       }
 
       const haMode = nestModeToHA(shared.target_temperature_type);
