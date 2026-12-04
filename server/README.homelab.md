@@ -16,3 +16,19 @@ docker build --platform linux/amd64 -f Dockerfile.availability \
 ```
 
 The overlay build context is restricted by `Dockerfile.availability.dockerignore`. The Kubernetes deployment is maintained separately in `dlr-cluster_homelab/manifests/nolongerevil/deployment.yaml` and pins the resulting amd64 image digest. TLS keys, environment files, and SQLite data stay outside this fork.
+
+## Humidifier overlay
+
+`Dockerfile.humidifier` layers the compiled MQTT modules onto the deployed availability image
+(`sha256:2bcc12b…`). Every other compiled module in that image matches this branch's build byte for byte.
+It adds a Home Assistant humidifier entity for a humidifier on the Star terminal
+(`target_humidity_enabled`, `target_humidity`, `humidifier_state`), and raw `<prefix>/<serial>/<object>/<field>/set`
+writes now notify the thermostat instead of waiting for its next sync.
+
+```bash
+cd server
+npm ci
+npm test
+docker build --platform linux/amd64 -f Dockerfile.humidifier \
+  -t ghcr.io/delarooster/nolongerevil:humidifier-20261204 .
+```

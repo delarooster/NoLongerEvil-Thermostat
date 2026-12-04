@@ -14,6 +14,7 @@
 import * as mqtt from 'mqtt';
 import type { DeviceStateService } from '../../services/DeviceStateService';
 import { resolveDeviceName } from './helpers';
+import { buildHumidifierDiscovery } from './humidifier';
 
 /**
  * Build Home Assistant discovery payload for climate entity (main thermostat control)
@@ -335,6 +336,16 @@ export async function publishThermostatDiscovery(
       humidityConfig
     );
 
+    // Humidifier, only when one is wired to the Star terminal
+    const deviceObj = await deviceState.get(serial, `device.${serial}`);
+    if (deviceObj?.value?.has_humidifier) {
+      await publishDiscoveryMessage(
+        client,
+        `${discoveryPrefix}/humidifier/nest_${serial}/humidifier/config`,
+        buildHumidifierDiscovery(serial, topicPrefix)
+      );
+    }
+
     // Outdoor temperature sensor
     const outdoorTempConfig = buildOutdoorTemperatureSensorDiscovery(serial, topicPrefix);
     await publishDiscoveryMessage(
@@ -407,6 +418,7 @@ export async function removeDeviceDiscovery(
     `${discoveryPrefix}/climate/nest_${serial}/thermostat/config`,
     `${discoveryPrefix}/sensor/nest_${serial}/temperature/config`,
     `${discoveryPrefix}/sensor/nest_${serial}/humidity/config`,
+    `${discoveryPrefix}/humidifier/nest_${serial}/humidifier/config`,
     `${discoveryPrefix}/sensor/nest_${serial}/outdoor_temperature/config`,
     `${discoveryPrefix}/binary_sensor/nest_${serial}/occupancy/config`,
     `${discoveryPrefix}/binary_sensor/nest_${serial}/fan/config`,
