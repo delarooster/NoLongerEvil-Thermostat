@@ -1,0 +1,5 @@
+FROM ghcr.io/delarooster/nolongerevil@sha256:2bcc12b26b053a986109e6d22ee63c123d805debaefa7b6f72cb529300d30411
+
+COPY dist/integrations/mqtt/humidifier.js /app/dist/integrations/mqtt/humidifier.js
+COPY dist/integrations/mqtt/HomeAssistantDiscovery.js /app/dist/integrations/mqtt/HomeAssistantDiscovery.js
+COPY dist/integrations/mqtt/MqttIntegration.js /app/dist/integrations/mqtt/MqttIntegration.js
