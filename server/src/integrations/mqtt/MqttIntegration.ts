@@ -82,11 +82,14 @@ export class MqttIntegration extends BaseIntegration {
 
       await this.publishDiscoveryMessages();
 
+      // Set ready flag BEFORE publishing initial state to avoid race condition
+      // where publishHomeAssistantState checks isReady but it's not set yet
+      this.isReady = true;
+
       await this.publishInitialState();
 
       this.startDeviceWatching();
 
-      this.isReady = true;
       console.log(`[MQTT:${this.userId}] Integration initialized successfully`);
     } catch (error) {
       console.error(`[MQTT:${this.userId}] Failed to initialize:`, error);

@@ -100,7 +100,7 @@ export class IntegrationManager {
           this.currentIntegrationConfigs.set(key, config);
         } else {
           const oldConfig = this.currentIntegrationConfigs.get(key);
-          if (JSON.stringify(oldConfig) !== JSON.stringify(config)) {
+          if (this.configChanged(oldConfig, config)) {
             console.log(`[IntegrationManager] Integration ${key} config changed, reloading...`);
             await existing.shutdown();
             this.integrations.delete(key);
@@ -112,6 +112,26 @@ export class IntegrationManager {
     } catch (error) {
       console.error('[IntegrationManager] Error checking for integration changes:', error);
     }
+  }
+
+  private configChanged(oldConfig: any, newConfig: any): boolean {
+    const fieldsThatMatter = [
+      'brokerUrl',
+      'username',
+      'password',
+      'topicPrefix',
+      'discoveryPrefix',
+      'clientId',
+      'homeAssistantDiscovery',
+      'publishRaw',
+    ];
+
+    for (const field of fieldsThatMatter) {
+      if (oldConfig?.[field] !== newConfig?.[field]) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
