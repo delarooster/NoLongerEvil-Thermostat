@@ -1,0 +1,7 @@
+**
+!dist/
+!dist/integrations/
+!dist/integrations/IntegrationManager.js
+!dist/integrations/mqtt/
+!dist/integrations/mqtt/MqttIntegration.js
+!Dockerfile.readiness

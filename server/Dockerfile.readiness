@@ -1,0 +1,4 @@
+FROM ghcr.io/delarooster/nolongerevil@sha256:25ab56b8f14a1fa684d963cc9a2100265eb0b6b4f60fcf2902a7e35f0755693e
+
+COPY dist/integrations/IntegrationManager.js /app/dist/integrations/IntegrationManager.js
+COPY dist/integrations/mqtt/MqttIntegration.js /app/dist/integrations/mqtt/MqttIntegration.js

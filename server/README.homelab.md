@@ -32,3 +32,20 @@ npm test
 docker build --platform linux/amd64 -f Dockerfile.humidifier \
   -t ghcr.io/delarooster/nolongerevil:humidifier-20261204 .
 ```
+
+## Readiness overlay
+
+`Dockerfile.readiness` layers the compiled `IntegrationManager` and `MqttIntegration` modules onto the humidifier
+image (`sha256:25ab56b8…`). Every other runtime module in that image matches this branch's build byte for byte.
+The MQTT integration is marked ready before its first state publish, so Home Assistant gets state at startup, and
+the integration reloads only when a connection setting changes, not on the first change check after boot.
+
+```bash
+cd server
+npm ci
+npm test
+docker buildx build --platform linux/amd64 --provenance=false -f Dockerfile.readiness \
+  -t ghcr.io/delarooster/nolongerevil:readiness-20261204 --push .
+```
+
+Deployed as amd64 manifest digest `sha256:a76405ca15c8c0cab0e2df2638b8f13ec30385c2367e1cfd610934aa08faf2b7`.
