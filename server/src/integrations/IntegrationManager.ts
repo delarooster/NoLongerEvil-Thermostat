@@ -97,7 +97,6 @@ export class IntegrationManager {
         if (!existing) {
           console.log(`[IntegrationManager] New integration ${key} detected, loading...`);
           await this.loadMqttIntegration(userId, config);
-          this.currentIntegrationConfigs.set(key, config);
         } else {
           const oldConfig = this.currentIntegrationConfigs.get(key);
           if (this.configChanged(oldConfig, config)) {
@@ -105,7 +104,6 @@ export class IntegrationManager {
             await existing.shutdown();
             this.integrations.delete(key);
             await this.loadMqttIntegration(userId, config);
-            this.currentIntegrationConfigs.set(key, config);
           }
         }
       }
@@ -134,23 +132,29 @@ export class IntegrationManager {
     return false;
   }
 
+  protected async createMqttIntegration(userId: string, config: any): Promise<BaseIntegration> {
+    // Lazy load MQTT integration to avoid loading mqtt library if not used
+    const { MqttIntegration } = await import('./mqtt/MqttIntegration');
+
+    if (!this.deviceStateManager || !this.deviceState || !this.subscriptionManager) {
+      throw new Error('IntegrationManager not initialized');
+    }
+
+    return new MqttIntegration(userId, config, this.deviceState, this.deviceStateManager, this.subscriptionManager);
+  }
+
   /**
    * Load a single MQTT integration
    */
   private async loadMqttIntegration(userId: string, config: any): Promise<void> {
     try {
-      // Lazy load MQTT integration to avoid loading mqtt library if not used
-      const { MqttIntegration } = await import('./mqtt/MqttIntegration');
-
-      if (!this.deviceStateManager || !this.deviceState || !this.subscriptionManager) {
-        throw new Error('IntegrationManager not initialized');
-      }
-
-      const integration = new MqttIntegration(userId, config, this.deviceState, this.deviceStateManager, this.subscriptionManager);
+      const integration = await this.createMqttIntegration(userId, config);
       await integration.initialize();
 
       const key = `mqtt:${userId}`;
       this.integrations.set(key, integration);
+      // Record what was loaded, including at boot, so the first change check compares against it.
+      this.currentIntegrationConfigs.set(key, config);
 
       console.log(`[IntegrationManager] Loaded MQTT integration for user ${userId}`);
     } catch (error) {
